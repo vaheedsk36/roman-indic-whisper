@@ -1,0 +1,18 @@
+# Builds whisper.cpp server (static) and runs it with ffmpeg conversion.
+FROM debian:bookworm-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential cmake git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN git clone --depth=1 https://github.com/ggerganov/whisper.cpp /src
+WORKDIR /src
+# Static libs so the server binary is self-contained in the runtime image.
+RUN cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+ && cmake --build build -j --config Release --target whisper-server
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg curl ca-certificates libgomp1 && rm -rf /var/lib/apt/lists/*
+COPY --from=build /src/build/bin/whisper-server /usr/local/bin/whisper-server
+COPY docker/whisper-entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh && mkdir -p /models
+EXPOSE 8080
+ENTRYPOINT ["/entrypoint.sh"]

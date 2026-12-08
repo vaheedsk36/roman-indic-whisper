@@ -1,0 +1,57 @@
+# Cross-platform (Linux / Windows / macOS) via Docker.
+#   docker compose up -d --build
+#   docker compose exec ollama ollama pull ${OLLAMA_MODEL:-llama3.2:3b}   # one-time
+# Then point any OpenAI-compatible transcription client at http://localhost:8090
+#
+# Note: Docker cannot use Apple Metal; on macOS prefer the native ./install.sh.
+# For NVIDIA GPU on Linux, uncomment the "deploy" blocks (needs nvidia-container-toolkit).
+
+services:
+  whisper:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.whisper
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-large-v3-q5_0}
+    volumes:
+      - whisper-models:/models
+    expose:
+      - "8080"
+    restart: unless-stopped
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{capabilities: ["gpu"]}]
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama:/root/.ollama
+    expose:
+      - "11434"
+    restart: unless-stopped
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{capabilities: ["gpu"]}]
+
+  proxy:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.proxy
+    environment:
+      WHISPER_URL: http://whisper:8080
+      OLLAMA_URL: http://ollama:11434/api/generate
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
+      PROXY_HOST: 0.0.0.0
+      PROXY_PORT: "8090"
+    ports:
+      - "8090:8090"
+    depends_on:
+      - whisper
+      - ollama
+    restart: unless-stopped
+
+volumes:
+  whisper-models:
+  ollama:

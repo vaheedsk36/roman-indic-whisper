@@ -1,0 +1,5 @@
+FROM python:3.12-slim
+RUN pip install --no-cache-dir indic-transliteration
+COPY proxy/translit_proxy.py /app/proxy.py
+EXPOSE 8090
+CMD ["python", "-u", "/app/proxy.py"]
